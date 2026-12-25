@@ -1,0 +1,14 @@
+node_modules/
+work/*
+!work/.gitkeep
+renders/*
+!renders/Surf.wav
+__pycache__/
+*.pyc
+*.blend[0-9]*
+Lucent_Bay_rebuilt.blend
+Lucent_Bay.mp4
+.env
+.env.*
+.DS_Store
+Thumbs.db
