@@ -6,6 +6,7 @@ for(let i=0;i<5;i++)for(let kind of ['mesh','band'])data[kind+i]=encoded('../run
 for(let [id,tag] of ['coast_rocks_05','coast_land_rocks_03','damp_beach_sand'].entries()){
  for(let flavor of ['diff','nor_gl'])data[flavor+id]=encoded('../assets/textures/'+tag+'_'+flavor+'_2k.jpg');
 }
+data.fish=encoded('../assets/BarramundiFish.glb');
 data.audio=encoded('../../renders/Surf.wav');
 for(const name of ['reef','reefDistance','vapor'])data[name]=encoded('../runtime/'+name+'.raw');
 const code=esbuild.buildSync({absWorkingDir:__dirname,entryPoints:['main.js'],bundle:true,write:false,minify:true,legalComments:'inline',target:'es2021'}).outputFiles[0].text;

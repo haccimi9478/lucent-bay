@@ -19,6 +19,33 @@ svg{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-
 #notice{opacity:0;transition:opacity .3s}#notice.on{opacity:1}#perf{left:18px;transform:none;font-size:12px}.touch{display:none}
 @media(pointer:coarse){.touch{display:flex}}@media(max-width:600px){#tools,#guide{left:12px}#windbar,#panel{right:12px}.group{bottom:14px}.group button{width:31px;height:32px}#panel,#guide{bottom:63px}.group #wind{padding:0 8px;gap:5px}#screen{display:none}}
 @media(max-height:440px){#panel,#guide{max-height:calc(100dvh - 80px);overflow:auto;bottom:65px}.group{bottom:12px}}
+[hidden]{display:none!important}
+#angle{position:fixed;left:50%;transform:translateX(-50%);bottom:25px;padding:0 15px;height:42px;z-index:1;letter-spacing:2px}
+#angle kbd{font:12px Segoe UI,sans-serif;letter-spacing:0;border:1px solid #ffffff52;border-radius:5px;padding:1px 5px}
+#angle svg{width:18px;height:18px}
+#angle:hover,#releaseFish:hover{background:#173e46ed}
+.angling #angle{left:auto;right:25px;bottom:auto;top:24px;transform:none;height:37px;font-size:13px}
+.angling #stone,.angling #views,.hide #angle,.hide #angling,body:not(.angling) #angling,.angling [data-phase=landed] #lineHUD{display:none}
+.angling #world{cursor:crosshair}
+#angling{position:fixed;bottom:25px;display:flex;justify-content:center;left:0;right:0;pointer-events:none;z-index:1}
+#lineHUD{text-align:center;font-size:13px;letter-spacing:1px}
+#hint{margin:0 0 9px;text-shadow:0 1px 4px #081619,0 1px 11px #081619,0 1px 3px #081619;font-weight:500}
+#statusLine{display:inline-flex;gap:15px;align-items:center;justify-content:center;padding:10px 20px;border-radius:30px;background:#0c2027ad;border:1px solid #ffffff40;min-height:42px;font-size:15px;backdrop-filter:blur(16px)}
+#phase{font-weight:500}
+#meter{position:relative;width:clamp(110px,19vw,288px);height:6px;border-radius:2px;background:#ffffff3d}
+#meter:before{content:'';position:absolute;inset:0;border-radius:2px;background:linear-gradient(90deg,#50bbb0,#9cf0cf 53%,#f4d67e 72%,#ff824a 90%,#f16149);mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 11px)}
+[data-phase=charge] #meter:before,[data-phase=bite] #meter:before{width:var(--level);background:#99f7e4}
+#meter i{position:absolute;left:var(--level);top:-9px;translate:-50% 0;width:10px;height:8px;background:#fff;clip-path:polygon(0 0,100% 0,50% 100%)}
+#reading{font-variant-numeric:tabular-nums;letter-spacing:.3px;min-width:48px}
+.alert #statusLine{background:#472e24d6;border-color:#ffd19fbd}.alert #hint{color:#fff1cb;font-size:16px}
+#catchInfo{margin-bottom:6vh;pointer-events:auto;text-align:center;padding:19px 24px;min-width:266px}
+#catchInfo h3{display:flex;gap:15px;align-items:center;justify-content:space-between;letter-spacing:2px;margin-bottom:12px;font-size:19px}
+#record{font-size:12px;color:#ffdda0;letter-spacing:.6px;font-weight:400}
+#measure{font-size:17px;letter-spacing:1px;display:flex;justify-content:space-between;margin-bottom:15px}
+#releaseFish{border:1px solid #ffffff57;background:#ffffff19;border-radius:25px;width:100%;padding:8px 15px;letter-spacing:2px}
+@media(max-width:850px){#angle,#angling{bottom:78px}.angling #angle{right:14px;top:14px}#hint{font-size:12px}#statusLine{font-size:13px;padding:8px 16px;min-height:37px;gap:9px}#catchInfo{margin-bottom:0}}
+@media(pointer:coarse){#angle kbd{display:none}}
+@media(max-height:500px){.angling #angling{bottom:10px}.angling #tools,.angling #windbar{bottom:auto;top:12px}.angling #windbar{right:118px}.angling #angle{top:12px;right:12px}.angling #guide,.angling #panel{top:61px;bottom:auto}#catchInfo{padding:10px 16px;margin-bottom:0}#catchInfo h3,#measure{margin-bottom:6px}}
 </style></head><body>
 <canvas id="world" tabindex="0"></canvas>
 <div id="ui"><div class="group glass" id="tools">
@@ -37,9 +64,20 @@ svg{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-
 <label>起沫比 <span id="fw">0.85</span><input type="range" min=".55" max=".99" value=".85" step=".01" id="white"></label>
 <div class="row sunrow" role="group" aria-label="光照 L"><button data-light="0" aria-pressed="true" class="active">晴日</button><button data-light="1" aria-pressed="false">正午</button><button data-light="2" aria-pressed="false">日落</button></div></section>
 <section class="glass" id="guide" hidden><h3>琉光湾</h3>
+<div>海钓 · 收竿<span>G</span></div><div>蓄力 · 松开抛竿<span>左键或空格</span></div><div>漂没入水中 · 立即扬竿<span>单击</span></div><div>收线 · 冲刺卸力<span>按住 · 松开</span></div>
 <div>移动 · 加速<span>W A S D　·　Shift</span></div><div>环顾 · 变焦<span>拖动　·　滚轮</span></div><div>投石激起涟漪<span>右键　·　空格</span></div><div>微风 · 和风 · 强风<span>1　2　3</span></div>
 <div>切换视角 · 回岸<span>C　·　R</span></div><div>飞行 · 升降<span>F　·　E Q</span></div><div>暂停海浪 · 隐藏界面<span>P　·　H</span></div><div>潜入 · 返回<span>U</span></div><div>晴日 · 正午 · 日落<span>L</span></div><div>环境声 · 帧率<span>M　·　I</span></div>
 <p class="touch">左侧滑动移动，右侧拖动环顾。</p><div class="row"><button id="home">回岸</button><button id="fly">切换飞行</button><button id="dive">潜入水下</button></div></section></div>
+<button id="angle" class="glass" title="前往岸边钓鱼 G"><svg viewBox="0 0 24 24"><circle cx="16" cy="4" r="2.1"/><path d="M16 6v9a6 6 0 1 1-12 0v-4l3.5 4M13.5 9h5"/></svg><span id="angleText">海钓</span><kbd>G</kbd></button>
+<section id="angling" data-phase="off">
+ <div id="lineHUD"><div id="hint"></div><div id="statusLine">
+  <span id="phase" aria-live="polite"></span><div id="meter" role="meter" aria-label="蓄力或鱼线张力" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><span id="reading"></span>
+ </div></div>
+ <div id="catchInfo" class="glass" hidden><h3>尖吻鲈 <span id="record"></span></h3>
+  <div id="measure"><span id="size"></span><span id="mass"></span></div>
+  <button id="releaseFish">放归海湾</button>
+ </div>
+</section>
 <div id="notice" class="glass"></div><div id="perf" class="glass" hidden></div>
 <div id="loader">琉光湾　·　正在载入海面</div>
 <script>window.bayAssets=/*__ASSETS__*/;</script><script>/*__CODE__*/</script></body></html>

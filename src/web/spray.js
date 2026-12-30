@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {sprayVert, sprayFrag} from './shaders.js';
+import {sprayVert, sprayFrag, plumeVert} from './shaders.js';
 
 // Group droplets into short-lived jets at actual waterline crossings of the Blender mesh.
 export function breakerSpray(scene,u,mobile){
@@ -15,6 +15,26 @@ export function breakerSpray(scene,u,mobile){
   if(l<.5||(dx*.46+dz*.88)/l<-.8&&rand()<.83)continue;
   candidates.push([x,z,dx/l,dz/l]);
  }
+ // Small bursts, not continuous sheets of particles. Give nearby emitters
+ // more samples and skip the offshore patch beyond the breaking zone.
+ const patches=mobile?2900:8800,drops=mobile?5:8;
+ const origins=[],jitter=[];
+ for(let j=0;j<patches;j++){
+  const a=rand()*Math.PI*2,range=.34+Math.sqrt(rand())*9.5;
+  const x=Math.sin(a)*range,z=Math.cos(a)*range+3.52,phase=rand();
+  if(.72*x+z<-1.75)continue;
+  for(let k=0;k<drops;k++){
+   origins.push(x+(rand()-.5)*.075,phase,z+(rand()-.5)*.075);
+   jitter.push(rand(),rand(),rand(),rand());
+  }
+ }
+ const emitter=new T.BufferGeometry();
+ emitter.setAttribute('position',new T.Float32BufferAttribute(origins,3));
+ emitter.setAttribute('randoms',new T.Float32BufferAttribute(jitter,4));
+ const plume=new T.Points(emitter,new T.ShaderMaterial({
+  uniforms:u,vertexShader:plumeVert,fragmentShader:sprayFrag,transparent:true,depthTest:true,depthWrite:false
+ }));
+ plume.frustumCulled=false;plume.renderOrder=3;scene.add(plume);
  if(candidates.length===0)return;
  const groups=mobile?232:490,per=mobile?18:30,count=groups*per;
  const points=new Float32Array(3*count),random=new Float32Array(4*count),direction=new Float32Array(count*2);

@@ -23,6 +23,11 @@ export function skipping(world,u,dist,ripple,sound){
   const f=s(phi),packet=.72+.16*s(.69*t-.68*along)+.12*c(t*.84+.94*along);
   v+=(1-ss(d,1.18,4.2))*(.057*w+.054)*(.25+.75*p.x)*packet*(f+.41*f*f+.09*s(2*phi));
   v+=(1-ss(d,-.1,1.75))*.018*s(3.1*t-.58*along+s(along*.73))*(.4+.6*w);
+  if(d<1.8){
+   const fold=7.12*d+5.69*t+.53*s(2.93*along+1.1*t)+.32*c(4.8*along-t);
+   const wrinkle=s(fold)+.36*s(1.85*fold-4.2*along);
+   v+=(1-ss(d,.26,1.8))*wrinkle*(.003+.0055*w)*(.25+.75*p.y)*(.77+.23*f);
+  }
   v+=(1-ss(Math.abs(edge-.5)*3.125,.015,.7))*(.022+.032*w)*s((edge-.5)*13.-t*3.8+along*1.2);
   return Math.max(v,-Math.max(0,d)*.062-.165*(1-ss(d,.038,.68)));
  }
@@ -66,5 +71,5 @@ export function skipping(world,u,dist,ripple,sound){
   b.addScaledVector(dir,duration*4.88);b.y=height(b.x,b.z);
   if(index===3||dist(b.x,b.z)<.28)pebble.visible=false;
  }
- return {update,start};
+ return {update,start,height};
 }

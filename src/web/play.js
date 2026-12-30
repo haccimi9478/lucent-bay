@@ -1,6 +1,7 @@
 import * as T from 'three';
+import {fishing} from './fishing.js';
 import {skipping} from './skip.js';
-export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,mobile,world}){
+export function controls({fishModel,canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,mobile,world}){
  const $=id=>document.getElementById(id);
  let yaw=.027,pitch=-.184,height=2.03-bed(.26,-4),mode=0,goal=7.2,paused=false,held={},pilot=false,ring=0,lastStep=0,idle=0,drag=null;
  const pos=cam.position,dir=new T.Vector3(),velocity=new T.Vector3(),walk=new T.Vector3(),origin=new T.Vector3();
@@ -11,6 +12,7 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
  const shots=[[.26,2.03,-4,.027,-.184],[1.24,2.79,1.24,-.16,-1.276],[.15,.81,-1.5,.178,-.118],[3.5,8.85,-4.3,-.113,-.865]];
  let prior=null;
  function dive(){
+  if(angling.active)angling.leave();
   if(prior){
    pos.copy(prior.position);({yaw,pitch,height,pilot,mode}=prior);
    cam.fov=prior.fov;prior=null;u.submerged.value=0;
@@ -25,6 +27,7 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
  }
  $('dive').onclick=()=>{dive();panels('');};
  function view(i){
+  if(angling.active)angling.leave();
   if(prior)dive();
   mode=(i+4)%4;let [x,y,z,h,v]=shots[mode];
   pos.set(x,y,z);yaw=h;pitch=v;cam.fov=mode===0?41.7:mode===1?34:mode===2?36:51;
@@ -58,6 +61,34 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
   }else gain.gain.value=gain.gain.value>.01?0:.36;
   ctx.resume();$('audio').classList.toggle('on',gain.gain.value>0);
  }
+ function sfx(name){
+  if(!ctx||!gain.gain.value)return;
+  const reel=name==='reel'||name==='drag';
+  const len=reel?.031:name==='cast'?.34:name==='escape'?.13:.27;
+  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*len),ctx.sampleRate);
+  const values=buffer.getChannelData(0);
+  for(let i=0;i<values.length;i++){
+   const t=i/values.length,sec=i/ctx.sampleRate;
+   const env=name==='cast'?Math.sin(Math.PI*t)**2:Math.exp(-t*(reel?7:4.6))*Math.min(1,sec*500);
+   values[i]=env*(.85*(Math.random()*2-1)+(reel?.52*Math.sin(sec*14322):0));
+  }
+  const voice=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),vol=ctx.createGain();
+  voice.buffer=buffer;filter.type='bandpass';filter.Q.value=reel?2.4:.72;
+  filter.frequency.value=reel?(name==='drag'?2850:1870):name==='cast'?1930:name==='escape'?3650:1210;
+  if(!reel)filter.frequency.exponentialRampToValueAtTime(name==='cast'?530:295,ctx.currentTime+len);
+  vol.gain.value=reel?.24:name==='strike'?.95:.56;
+  voice.connect(filter);filter.connect(vol);vol.connect(gain);voice.start();
+ }
+ const angling=fishing({cam,world,fishModel,u,height:skip.height,ripple,bed,sfx,mobile});
+ let castPointer=null;
+ function toggleFishing(){
+  panels('');drag=null;joy=null;ax=az=0;castPointer=null;velocity.set(0,0,0);
+  document.body.classList.remove('look','hide');
+  if(angling.active)angling.leave();
+  else {if(prior)dive();paused=false;angling.enter();}
+ }
+ $('angle').onclick=toggleFishing;
+ $('releaseFish').onclick=()=>{if(!paused)angling.release();};
  let light=0;
  const names=['晴日  /  海岸','正午  /  浅滩','日落  /  海面'];
  function sunlight(mode){
@@ -86,7 +117,7 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
  $('screen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
  $('home').onclick=()=>view(0);$('stone').onclick=()=>throwStone(.5,.55);
  $('fly').onclick=()=>fly();
- function fly(){if(prior)dive();pilot=!pilot;notice(pilot?'自由飞行  ·  Q 降低  E 升高':'步行模式');height=1.72;}
+ function fly(){if(angling.active)angling.leave();if(prior)dive();pilot=!pilot;notice(pilot?'自由飞行  ·  Q 降低  E 升高':'步行模式');height=1.72;}
  for(let [id,key] of [['swell','x'],['chop','y'],['fine','z']])$(id).oninput=e=>u.amps.value[key]=+e.target.value;
  $('shore').oninput=e=>{u.shoreWidth.value=+e.target.value;$('sw').textContent=(+e.target.value).toFixed(1)+' m';};
  $('white').oninput=e=>{u.threshold.value=+e.target.value;$('fw').textContent=(+e.target.value).toFixed(2);};
@@ -103,7 +134,8 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
  window.addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey)return;
   held[e.code]=true;if(e.repeat)return;
-  if(e.code==='Space'){e.preventDefault();throwStone(.5,.555);}
+  if(e.code==='KeyG')toggleFishing();
+  if(e.code==='Space'){e.preventDefault();if(angling.active){if(!paused)angling.down();}else throwStone(.5,.555);}
   if(e.code==='KeyR')view(0);
   if(e.code==='KeyU')dive();
   if(e.code==='KeyL')sunlight(light+1);
@@ -111,18 +143,25 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
   if(e.code==='KeyF')fly();
   if(e.code==='KeyH')document.body.classList.toggle('hide');
   if(e.code==='KeyM')sound();
-  if(e.code==='KeyP'){paused=!paused;notice(paused?'海面已暂停':'海面已恢复');}
+  if(e.code==='KeyP'){if(angling.active)angling.up(true);paused=!paused;notice(paused?'海面已暂停':'海面已恢复');}
   if(e.code==='KeyI')$('perf').hidden=!$('perf').hidden;
-  if(e.code==='Escape'){panels('');document.body.classList.remove('hide');}
+  if(e.code==='Escape'){if(angling.active)toggleFishing();panels('');document.body.classList.remove('hide');}
   if(e.code==='Equal'||e.code==='Minus'){wind(goal+(e.code==='Equal'?.5:-.5));wake();}
   if(['Digit1','Digit2','Digit3'].includes(e.code)){wind([2.6,7.2,13][+e.key-1]);wake();}
  });
- window.addEventListener('keyup',e=>held[e.code]=false);
- window.addEventListener('blur',()=>{held={};drag=null;joy=null;ax=az=0;});
+ window.addEventListener('keyup',e=>{held[e.code]=false;if(e.code==='Space'&&angling.active)angling.up(paused);});
+ window.addEventListener('blur',()=>{held={};drag=null;joy=null;castPointer=null;if(angling.active)angling.up(true);ax=az=0;});
  canvas.addEventListener('contextmenu',e=>e.preventDefault());
  let joy=null,ax=0,az=0;
  canvas.addEventListener('pointerdown',e=>{
   panels('');canvas.focus();canvas.setPointerCapture(e.pointerId);
+  if(angling.active){
+   if(!paused&&castPointer===null){
+    castPointer={id:e.pointerId,x:e.clientX,act:e.button===0};
+    if(castPointer.act)angling.down();
+   }
+   return;
+  }
   if(e.button===2){throwStone(e.clientX/innerWidth,e.clientY/innerHeight);return;}
   if(mobile&&e.clientX<innerWidth*.36&&e.clientY>innerHeight*.35){
    joy={id:e.pointerId,x:e.clientX,y:e.clientY};return;
@@ -131,6 +170,10 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
   document.body.classList.add('look');
  });
  window.addEventListener('pointermove',e=>{
+  if(angling.active&&castPointer?.id===e.pointerId){
+   if(!paused)angling.aim((e.clientX-castPointer.x)*.0022);
+   castPointer.x=e.clientX;return;
+  }
   if(joy&&joy.id===e.pointerId){
    ax=T.MathUtils.clamp((e.clientX-joy.x)/48,-1,1);az=T.MathUtils.clamp((joy.y-e.clientY)/48,-1,1);return;
   }
@@ -139,11 +182,15 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
   drag.x=e.clientX;drag.y=e.clientY;
  });
  function up(e){
+  if(castPointer?.id===e.pointerId){
+   if(angling.active&&castPointer.act)angling.up(paused||e.type==='pointercancel');
+   castPointer=null;
+  }
   if(joy&&e.pointerId===joy.id){ax=az=0;joy=null;}
   if(drag&&drag.id===e.pointerId){drag=null;document.body.classList.remove('look');}
  }
  window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
- canvas.addEventListener('wheel',e=>{cam.fov=T.MathUtils.clamp(cam.fov+Math.sign(e.deltaY)*2.5,22,78);cam.updateProjectionMatrix();},{passive:true});
+ canvas.addEventListener('wheel',e=>{if(angling.active)return;cam.fov=T.MathUtils.clamp(cam.fov+Math.sign(e.deltaY)*2.5,22,78);cam.updateProjectionMatrix();},{passive:true});
  const key=k=>held[k]?1:0;
  function block(dx,dz){
   if(Math.abs(dx)+Math.abs(dz)<.0001)return false;
@@ -157,6 +204,9 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
   u.wind.value=T.MathUtils.damp(u.wind.value,goal,2.9,d);
   if(node)node.playbackRate.value=.86+.018*u.wind.value;
   if(!paused){for(let q of rings)q.z+=d;skip.update(d);}
+  if(angling.active&&!paused)angling.aim(d*.51*(key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft')));
+  angling.step(paused?0:d);
+  if(angling.active)return;
   yaw+=d*1.5*(key('ArrowRight')-key('ArrowLeft'));
   pitch=T.MathUtils.clamp(pitch+d*(key('ArrowUp')-key('ArrowDown')),-1.54,1.42);
   let f=key('KeyW')-key('KeyS')+az,l=key('KeyD')-key('KeyA')+ax;
@@ -188,5 +238,5 @@ export function controls({canvas,cam,uniforms:u,rings,bed,dist,colliders,audio,m
   cam.rotation.set(pitch,yaw+Math.PI,0,'YXZ');
  }
  wind(goal);
- return {step,get light(){return light},get paused(){return paused}};
+ return {step,angling,get light(){return light},get paused(){return paused}};
 }
